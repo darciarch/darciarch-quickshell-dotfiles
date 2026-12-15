@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Lists the images in a folder as JSON: [{ path, name, thumb, colour, palette }].
+"""Lists the images in a folder as JSON: [{ path, name, thumb, colour, colours, palette }].
 
 Thumbnails and colours are cached, so only new or changed images cost time.
+colour is the main colour of a picture, colours every one that makes up a good part
+of it, the main one first; the picker filters by those.
 The palette has the colours that common/Theme.qml takes from the wallpaper; it is
 null for the picture the built-in colours were picked from by hand."""
 import colorsys
@@ -16,7 +18,9 @@ from PIL import Image, ImageOps
 
 HAND_PICKED = "wallhaven-k82jl6.png"
 SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
-VERSION = 1  # raise it after changing what is calculated
+VERSION = 2  # raise it after changing what is calculated
+COLOURS = [(15, "red"), (45, "orange"), (70, "yellow"), (165, "green"),
+           (250, "blue"), (290, "purple"), (340, "pink"), (361, "red")]  # up to these degrees
 
 folder, cache = Path(sys.argv[1]).expanduser(), Path(sys.argv[2])
 
@@ -36,6 +40,26 @@ def strongest_hue(hues, weights):
     return (int(smooth.argmax()) + 0.5) / 36
 
 
+def colour_name(degrees):
+    return next(n for limit, n in COLOURS if degrees < limit)
+
+
+def colour_names(main, hue, saturation, value, vivid):
+    """Every colour with a good share of what there is to see, main first, then by share"""
+    names = np.select([hue * 360 < limit for limit, _ in COLOURS], [n for _, n in COLOURS], default="red")
+    seen = vivid > 0.2
+    total = vivid.sum() or 1
+    shares = {}
+    for name in dict.fromkeys(n for _, n in COLOURS):
+        part = names == name
+        share = vivid[part].sum() / total
+        if share >= 0.1 and (seen & part).mean() >= 0.03:  # and not only a faint cast
+            shares[name] = share
+    if ((saturation < 0.15) & (value > 0.3)).mean() > 0.35:  # much plain white or gray
+        shares["gray"] = 0
+    return [main] + sorted((n for n in shares if n != main), key=shares.get, reverse=True)
+
+
 def analyse(image):
     pixels = np.asarray(image.convert("HSV").resize((96, 54)), float).reshape(-1, 3) / 255
     hue, saturation, value = pixels.T
@@ -45,9 +69,7 @@ def analyse(image):
     if vivid.mean() < 0.12:
         name = "gray"
     else:
-        degrees = strongest_hue(hue, vivid ** 2) * 360
-        name = next(n for limit, n in [(15, "red"), (45, "orange"), (70, "yellow"), (165, "green"),
-                                       (250, "blue"), (290, "purple"), (340, "pink"), (361, "red")] if degrees < limit)
+        name = colour_name(strongest_hue(hue, vivid ** 2) * 360)
 
     # Surfaces and text share the hue of the shadows, accents are the two strongest colours
     tone = saturation.mean()
@@ -70,7 +92,7 @@ def analyse(image):
         "violet": colour_hex(base, 0.45, 0.54 * soft),
         "violetDark": colour_hex(base, 0.33, 0.6 * soft),
     }
-    return name, palette
+    return colour_names(name, hue, saturation, value, vivid), palette
 
 
 def entry(path):
@@ -86,8 +108,8 @@ def entry(path):
             return None
         image.save(thumb, quality=88)
         meta.write_text(json.dumps(analyse(image)))
-    colour, palette = json.loads(meta.read_text())
-    return {"path": str(path), "name": path.stem, "thumb": str(thumb), "colour": colour,
+    colours, palette = json.loads(meta.read_text())
+    return {"path": str(path), "name": path.stem, "thumb": str(thumb), "colour": colours[0], "colours": colours,
             "palette": None if path.name == HAND_PICKED else palette}
 
 
@@ -95,4 +117,12 @@ if __name__ == "__main__":
     cache.mkdir(parents=True, exist_ok=True)
     images = sorted((p for p in folder.iterdir() if p.suffix.lower() in SUFFIXES), key=lambda p: p.name.lower()) if folder.is_dir() else []
     with ProcessPoolExecutor(min(8, max(1, len(images)))) as pool:
-        print(json.dumps([e for e in pool.map(entry, images) if e]))
+        entries = [e for e in pool.map(entry, images) if e]
+    print(json.dumps(entries))
+
+    # Thumbnails of pictures that are gone, or from an older VERSION
+    if folder.is_dir():
+        kept = {Path(e["thumb"]).stem for e in entries}
+        for old in cache.iterdir():
+            if old.suffix in {".jpg", ".json"} and old.stem not in kept:
+                old.unlink(missing_ok=True)

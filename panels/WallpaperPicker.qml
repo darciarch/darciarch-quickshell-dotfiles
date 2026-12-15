@@ -6,9 +6,10 @@ import Quickshell.Widgets
 import qs.common
 import qs.services
 
-// Wallpapers as a row of slanted cards across the screen. Scroll, arrow keys or a
-// click on a card to look through them; Enter or a click on the middle one takes it.
-// Typing searches the names, the dots keep only one colour.
+// Wallpapers as a row of slanted cards across the screen. Scroll, swipe, the arrow keys
+// or a click on a card slide through them; Enter or a click on the middle one takes it.
+// Home/End and Page Up/Down jump. Up/Down or the dots keep only one colour, typing
+// searches the names, and Escape clears the search before it closes.
 PanelWindow {
     id: root
 
@@ -18,17 +19,27 @@ PanelWindow {
 
     property string colour: ""
     property string search: ""
-    readonly property var shownList: Wallpapers.list.filter(w => (!colour || w.colour === colour)
+    readonly property var shownList: Wallpapers.list.filter(w => (!colour || w.colours?.includes(colour))
         && w.name.toLowerCase().includes(search.toLowerCase()))
+    readonly property var presentColours: colours.filter(c => Wallpapers.list.some(w => w.colours?.includes(c.name)))
+
+    // index is the card in the middle and chosen its path, so the same wallpaper stays
+    // in the middle while the list is filtered. The cards are laid out by position,
+    // which slides after index; it is only ever set here, never bound.
     property int index: 0
-    property real position: index
-    Behavior on position { NumberAnimation { duration: 380; easing.type: Easing.OutQuint } }
+    property string chosen: ""
+    property real position: 0
+    Behavior on position { id: slide; NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+    onIndexChanged: position = index
+
+    property real nudge: 0   // pixels; the row gives a little when pushed past either end
 
     readonly property real cardHeight: Math.min(height * 0.5, 520)
     readonly property real wide: cardHeight * 1.3
     readonly property real narrow: cardHeight * 0.42
     readonly property real gap: 12
     readonly property real slant: 0.22   // the cards lean right by this much of their height
+    readonly property real drift: 0.3    // how far a picture moves against its card, of wide - narrow
 
     readonly property var colours: [
         { name: "red", value: "#ef4136" }, { name: "orange", value: "#f7931e" }, { name: "yellow", value: "#f2d43a" },
@@ -36,8 +47,39 @@ PanelWindow {
         { name: "pink", value: "#f06bb5" }, { name: "gray", value: "#9c9ca4" }
     ]
 
+    function clamp(i: int): int {
+        return Math.max(0, Math.min(shownList.length - 1, i));
+    }
+
+    function select(i: int): void {
+        const to = clamp(i);
+        if (to === index && i !== index)
+            push(i - index);
+        index = to;
+        chosen = shownList[to]?.path ?? chosen;
+    }
+
     function move(step: int): void {
-        index = Math.max(0, Math.min(shownList.length - 1, index + step));
+        select(index + step);
+    }
+
+    // Without the slide: on opening, and when a filter changes the whole row
+    function jump(i: int): void {
+        slide.enabled = false;
+        index = clamp(i);
+        position = index;
+        slide.enabled = true;
+    }
+
+    function push(direction: int): void {
+        give.to = -Math.sign(direction) * 36;
+        bump.restart();
+    }
+
+    function cycleColour(step: int): void {
+        const names = [""].concat(presentColours.map(c => c.name));
+        const at = Math.max(0, names.indexOf(colour));
+        colour = names[(at + step + names.length) % names.length];
     }
 
     function take(): void {
@@ -60,11 +102,20 @@ PanelWindow {
         Wallpapers.refresh();
         colour = "";
         search = "";
-        index = Math.max(0, Wallpapers.list.findIndex(w => w.path === Wallpapers.current));
-        position = index;
+        chosen = Wallpapers.current;
+        jump(shownList.findIndex(w => w.path === chosen));
         keys.forceActiveFocus();
     }
-    onShownListChanged: index = Math.max(0, Math.min(index, shownList.length - 1))
+    onShownListChanged: {
+        const kept = shownList.findIndex(w => w.path === chosen);
+        jump(kept >= 0 ? kept : index);
+    }
+
+    SequentialAnimation {
+        id: bump
+        NumberAnimation { id: give; target: root; property: "nudge"; duration: 90; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "nudge"; to: 0; duration: 420; easing.type: Easing.OutBack }
+    }
 
     screen: Quickshell.screens.find(s => s.name === Panels.screenName) ?? Quickshell.screens[0]
     visible: shown || reveal > 0
@@ -95,15 +146,31 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape)
-                Panels.close();
-            else if (event.key === Qt.Key_Left)
+            const key = event.key;
+            if (key === Qt.Key_Escape) {
+                if (root.search)
+                    root.search = "";
+                else
+                    Panels.close();
+            } else if (key === Qt.Key_Left)
                 root.move(-1);
-            else if (event.key === Qt.Key_Right)
+            else if (key === Qt.Key_Right)
                 root.move(1);
-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+            else if (key === Qt.Key_PageUp)
+                root.move(-5);
+            else if (key === Qt.Key_PageDown)
+                root.move(5);
+            else if (key === Qt.Key_Home)
+                root.select(0);
+            else if (key === Qt.Key_End)
+                root.select(root.shownList.length - 1);
+            else if (key === Qt.Key_Up)
+                root.cycleColour(-1);
+            else if (key === Qt.Key_Down)
+                root.cycleColour(1);
+            else if (key === Qt.Key_Return || key === Qt.Key_Enter)
                 root.take();
-            else if (event.key === Qt.Key_Backspace)
+            else if (key === Qt.Key_Backspace)
                 root.search = root.search.slice(0, -1);
             else if (event.text && event.text.trim() && !(event.modifiers & Qt.ControlModifier))
                 root.search += event.text;
@@ -146,7 +213,7 @@ PanelWindow {
                     id: dot
                     required property var modelData
                     readonly property bool chosen: root.colour === modelData.name
-                    readonly property bool present: Wallpapers.list.some(w => w.colour === modelData.name)
+                    readonly property bool present: Wallpapers.list.some(w => w.colours?.includes(modelData.name))
                     width: 34
                     height: 34
                     radius: 10
@@ -187,21 +254,25 @@ PanelWindow {
     }
 
     Repeater {
-        model: root.shownList
+        // Keeps the cards that stay when a filter changes, so their pictures need not load again
+        model: ScriptModel { values: root.shownList }
 
         Item {
             id: card
 
             required property int index
             required property var modelData
+            readonly property real lean: Math.max(-1, Math.min(1, index - root.position))   // -1 left of the middle, 1 right
             readonly property real distance: Math.abs(index - root.position)
             readonly property real openness: Math.max(0, 1 - distance)   // 1 = the middle one
             readonly property bool current: modelData.path === Wallpapers.current
+            property real lit: pointer.containsMouse && index !== root.index ? 1 : 0
+            Behavior on lit { NumberAnimation { duration: 160 } }
 
             visible: distance < 9
             width: root.narrow + (root.wide - root.narrow) * openness
             height: root.cardHeight * (0.92 + 0.08 * openness)
-            x: root.centreOf(index) - width / 2
+            x: root.centreOf(index) - width / 2 + root.nudge
             y: root.height / 2 - height / 2 + 40 * (1 - root.reveal) * (1 + distance * 0.3)
             z: 10 - distance
             opacity: root.reveal * Math.max(0, 1 - Math.max(0, distance - 5) / 4)
@@ -218,8 +289,10 @@ PanelWindow {
                 antialiasing: true
 
                 Image {
-                    // Wide enough to fill the card once it is slanted back
+                    // Wide enough to fill the card once it is slanted back, with room for
+                    // the picture to drift against the slide, as if it sat behind the card
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: -card.lean * (root.wide - root.narrow) * root.drift
                     width: root.wide + root.slant * root.cardHeight
                     height: parent.height
                     source: card.visible ? `file://${card.modelData.thumb}` : ""
@@ -233,7 +306,7 @@ PanelWindow {
                 Rectangle {
                     anchors.fill: parent
                     color: Theme.ink
-                    opacity: 0.45 * (1 - card.openness)
+                    opacity: 0.45 * (1 - card.openness) * (1 - 0.65 * card.lit)
                 }
             }
             Rectangle {
@@ -241,31 +314,65 @@ PanelWindow {
                 color: "transparent"
                 antialiasing: true
                 border.width: card.current ? 3 : 1
-                border.color: card.current ? Theme.coral : Qt.alpha(Theme.text, 0.25 + 0.35 * card.openness)
+                border.color: card.current ? Theme.coral : Qt.alpha(Theme.text, 0.25 + 0.35 * Math.max(card.openness, card.lit))
             }
 
             MouseArea {
+                id: pointer
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: card.index === root.index ? root.take() : root.index = card.index
+                cursorShape: Qt.PointingHandCursor
+                onClicked: card.index === root.index ? root.take() : root.select(card.index)
             }
         }
     }
 
-    // Name of the middle one
-    Label {
+    // Name of the middle one, and the keys
+    Column {
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height / 2 + root.cardHeight / 2 + 22
         opacity: root.reveal
-        text: root.shownList.length === 0 ? (Wallpapers.loaded ? "No wallpaper matches" : "Looking at the wallpapers")
-            : `${root.shownList[root.index]?.name ?? ""}   ${root.index + 1} of ${root.shownList.length}`
-        color: Theme.text
-        font.pixelSize: 14
+        spacing: 8
+
+        Row {
+            id: caption
+            readonly property var middle: root.shownList[root.index]
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 10
+
+            Label {
+                height: 20
+                text: caption.middle?.name ?? (Wallpapers.loaded ? "No wallpaper matches" : "Looking at the wallpapers")
+                font.pixelSize: 14
+            }
+            Label {
+                height: 20
+                visible: !!caption.middle && caption.middle.path === Wallpapers.current
+                text: "in use"
+                color: Theme.coral
+                font.pixelSize: 12
+            }
+            Label {
+                height: 20
+                visible: !!caption.middle
+                text: `${root.index + 1} / ${root.shownList.length}`
+                color: Theme.dim
+                font.pixelSize: 12
+            }
+        }
+        Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: 18
+            text: "←  →  browse      ↑  ↓  colour      type to search      ⏎  set      esc  close"
+            color: Theme.faint
+            font.pixelSize: 11
+        }
     }
 
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         StepWheel { onStepped: direction => root.move(-direction) }
+        StepWheel { orientation: Qt.Horizontal; onStepped: direction => root.move(-direction) }
     }
 }
