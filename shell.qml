@@ -11,7 +11,7 @@ import qs.services
 
 ShellRoot {
     // Singletons start when first used; these have to run from the start
-    readonly property var background: [Usage, Equalizer, Wallpapers]
+    readonly property var background: [Usage, Equalizer, Wallpapers, Notifications]
 
     // One bar per monitor
     Variants {
@@ -20,6 +20,7 @@ ShellRoot {
     }
 
     WallpaperPicker {}
+    NotificationPopups {}
 
     // SUPER+A in hyprland.lua: qs ipc call bar toggle
     IpcHandler {
@@ -30,7 +31,7 @@ ShellRoot {
         }
     }
 
-    // qs ipc call panel toggle time|usage|map|control|media|network|power|wallpaper
+    // qs ipc call panel toggle time|usage|map|control|media|network|power|wallpaper|notifications|focus|screentime
     IpcHandler {
         target: "panel"
 

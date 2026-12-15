@@ -65,6 +65,7 @@ PanelWindow {
     }
 
     Status {
+        id: status
         anchors.right: parent.right
         anchors.rightMargin: 6
         maxWidth: parent.width - strip.x - strip.width - 30
@@ -113,6 +114,27 @@ PanelWindow {
         bar: bar
         side: Qt.AlignRight
         content: Component { PowerPanel {} }
+    }
+    Drop {
+        name: "notifications"
+        bar: bar
+        side: Qt.AlignRight
+        content: Component { NotificationPanel {} }
+    }
+    // Hangs right under the focus icon
+    Drop {
+        name: "focus"
+        bar: bar
+        at: status.x + status.focusCenter
+        padding: 14
+        content: Component { FocusPopup {} }
+    }
+    // Screen time picked in the focus popup drops on this side, under the icon
+    Drop {
+        name: "screentime"
+        bar: bar
+        side: Qt.AlignRight
+        content: Component { UsagePanel {} }
     }
 
     Waterline {

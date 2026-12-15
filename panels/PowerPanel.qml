@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.UPower as Power
+import Quickshell.Widgets
 import qs.common
 import qs.services
 
@@ -134,10 +135,94 @@ ColumnLayout {
         onPicked: value => Power.PowerProfiles.profile = value
     }
 
+    // The wallpaper in use, opens the picker
+    Item {
+        id: wallpaper
+        Layout.fillWidth: true
+        Layout.topMargin: 14
+        implicitHeight: 62
+
+        readonly property var current: Wallpapers.list.find(w => w.path === Wallpapers.current) ?? null
+
+        ClippingRectangle {
+            anchors.fill: parent
+            radius: 14
+            color: Theme.raise
+
+            Image {
+                anchors.fill: parent
+                source: wallpaper.current ? `file://${wallpaper.current.thumb}` : Wallpapers.current ? `file://${Wallpapers.current}` : ""
+                sourceSize.width: 720
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                scale: wallpaperMouse.containsMouse ? 1.08 : 1
+                Behavior on scale { NumberAnimation { duration: 500; easing.type: Easing.OutQuint } }
+            }
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.alpha(Theme.ink, 0.88) }
+                    GradientStop { position: 0.6; color: Qt.alpha(Theme.ink, 0.45) }
+                    GradientStop { position: 1; color: Qt.alpha(Theme.ink, 0.15) }
+                }
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: 14
+            color: "transparent"
+            border.width: 1
+            border.color: wallpaperMouse.containsMouse ? Qt.alpha(Theme.text, 0.5) : Theme.hairline
+            Behavior on border.color { ColorAnimation { duration: 140 } }
+        }
+
+        Glyph { x: 14; width: 24; height: parent.height; text: "󰸉"; font.pixelSize: 18 }
+        Column {
+            x: 50
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - x - 56
+            Label { text: "Wallpaper" }
+            Label {
+                width: parent.width
+                text: wallpaper.current?.name ?? "Pick one"
+                color: Theme.dim
+                font.pixelSize: 12
+                font.weight: Font.Normal
+                elide: Text.ElideRight
+            }
+        }
+        Rectangle {
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            width: 30
+            height: 30
+            radius: 15
+            color: wallpaperMouse.containsMouse ? Theme.text : Qt.alpha(Theme.ink, 0.5)
+            Behavior on color { ColorAnimation { duration: 140 } }
+            Glyph {
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset: wallpaperMouse.containsMouse ? 2 : 0
+                text: "󰅂"
+                font.pixelSize: 16
+                color: wallpaperMouse.containsMouse ? Theme.ink : Theme.text
+                Behavior on anchors.horizontalCenterOffset { NumberAnimation { duration: 200 } }
+            }
+        }
+        MouseArea {
+            id: wallpaperMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Panels.current = "wallpaper"
+        }
+    }
+
     Row {
         id: session
         Layout.topMargin: 14
-        spacing: (root.contentWidth - 6 * 46) / 5
+        spacing: (root.contentWidth - 5 * 46) / 4
 
         readonly property string hoveredName: {
             for (const button of children)
@@ -157,7 +242,6 @@ ColumnLayout {
 
         SessionButton { icon: "󰌾"; name: "Lock"; command: ["loginctl", "lock-session"] }
         SessionButton { icon: "󰤄"; name: "Suspend"; command: ["systemctl", "suspend"] }
-        SessionButton { icon: "󰀘"; name: "close everything and open the focus set"; hold: true; command: [Quickshell.shellPath("scripts/focus.sh")] }
         SessionButton { icon: "󰍃"; name: "log out"; hold: true; command: ["hyprctl", "dispatch", "hl.dsp.exit()"] }
         SessionButton { icon: "󰜉"; name: "restart"; hold: true; command: ["systemctl", "reboot"] }
         SessionButton { icon: "󰐥"; name: "shut down"; hold: true; command: ["systemctl", "poweroff"] }

@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import qs.common
 import qs.services
 
+// Volume, brightness, the microphone and how hard the machine works
 ColumnLayout {
     id: root
 
@@ -35,71 +35,12 @@ ColumnLayout {
 
     ToggleRow {
         Layout.fillWidth: true
-        icon: Connectivity.wifiIcon
-        name: "Wi-Fi"
-        status: Connectivity.wifiStatus
-        on: Connectivity.wifiOn
-        available: Connectivity.wifi !== null || !Connectivity.wifiOn
-        onToggled: Connectivity.toggleWifi()
-    }
-    ToggleRow {
-        Layout.fillWidth: true
-        icon: Connectivity.bluetoothIcon
-        name: "Bluetooth"
-        status: Connectivity.bluetoothStatus
-        on: Connectivity.bluetoothOn
-        available: Connectivity.adapter !== null
-        onToggled: Connectivity.toggleBluetooth()
-    }
-    ToggleRow {
-        Layout.fillWidth: true
         icon: Audio.micMuted ? "󰍭" : "󰍬"
         name: "Microphone"
         status: Audio.micMuted ? "Muted" : Audio.source?.description ?? "No input"
         on: !Audio.micMuted && Audio.source !== null
         available: Audio.source !== null
         onToggled: Audio.toggleMic()
-    }
-    ToggleRow {
-        Layout.fillWidth: true
-        icon: Swaync.dnd ? "󰂛" : "󰂚"
-        name: "Notifications"
-        status: Swaync.dnd ? "Do not disturb" : Swaync.count > 0 ? `${Swaync.count} unread` : "None unread"
-        on: !Swaync.dnd
-        onToggled: Quickshell.execDetached(["swaync-client", "-d", "-sw"])
-    }
-
-    // Not a switch, so it has an arrow instead
-    Item {
-        Layout.fillWidth: true
-        implicitHeight: 42
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.leftMargin: -8
-            anchors.rightMargin: -8
-            radius: 10
-            color: Theme.raise
-            opacity: wallpaperMouse.containsMouse ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 120 } }
-        }
-        Glyph { width: 30; height: parent.height; text: "󰸉"; font.pixelSize: 18 }
-        Label { x: 42; height: parent.height; text: "Wallpaper" }
-        Glyph { anchors.right: parent.right; width: 32; height: parent.height; text: "󰅂"; color: Theme.dim; font.pixelSize: 18 }
-        MouseArea {
-            id: wallpaperMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: Panels.current = "wallpaper"
-        }
-    }
-
-    Gap { visible: media.visible }
-
-    MediaCard {
-        id: media
-        Layout.fillWidth: true
-        visible: Media.player !== null && Media.title !== ""
     }
 
     Gap {}

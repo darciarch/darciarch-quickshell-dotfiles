@@ -11,6 +11,7 @@ PanelWindow {
     required property string name
     required property var bar
     property int side: Qt.AlignHCenter   // AlignLeft, AlignHCenter or AlignRight
+    property real at: -1                 // x on the bar to hang under instead, as a small popup
     property int padding: Theme.panelPadding
     property Component content
     property Component backdrop: Component { Orbs {} }   // behind the content, out to the edges
@@ -24,8 +25,9 @@ PanelWindow {
         }
     }
 
-    readonly property bool joinLeft: side !== Qt.AlignLeft
-    readonly property bool joinRight: side !== Qt.AlignRight
+    readonly property bool hanging: at >= 0
+    readonly property bool joinLeft: hanging || side !== Qt.AlignLeft
+    readonly property bool joinRight: hanging || side !== Qt.AlignRight
 
     screen: bar.screen
     visible: shown || reveal > 0
@@ -35,10 +37,11 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     anchors {
         top: true
-        left: root.side === Qt.AlignLeft
-        right: root.side === Qt.AlignRight
+        left: root.hanging || root.side === Qt.AlignLeft
+        right: !root.hanging && root.side === Qt.AlignRight
     }
     margins.top: bar.visible ? Theme.barHeight : 0
+    margins.left: root.hanging ? Math.max(0, Math.min(bar.width - implicitWidth, root.at - implicitWidth / 2)) : 0
     implicitWidth: Math.max(1, loader.implicitWidth + 2 * padding + (joinLeft ? Theme.joinRadius : 0) + (joinRight ? Theme.joinRadius : 0))
     implicitHeight: Math.max(1, loader.implicitHeight + 2 * padding + 1)
 

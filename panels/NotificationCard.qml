@@ -82,13 +82,6 @@ Item {
         }
     }
 
-    // Toasts time out unless the pointer rests on them
-    Timer {
-        interval: Notifications.timeout(root.n)
-        running: root.popup && interval > 0 && !hover.hovered && !drag.active && root.exit === 0
-        onTriggered: root.dismiss()
-    }
-
     implicitWidth: 360
     implicitHeight: card.implicitHeight * Math.min(1, 0.6 + 0.4 * enter)
     opacity: Math.min(enter, 1 - exit)
@@ -130,6 +123,7 @@ Item {
             property real offset: 0
             property real startX: 0
             property bool moved: false
+            readonly property bool active: pressed && moved
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             preventStealing: true
@@ -157,7 +151,6 @@ Item {
                 }
             }
             onClicked: if (!moved) root.activate()
-            readonly property bool active: pressed && moved
 
             NumberAnimation { id: snap; target: dragArea; property: "offset"; to: 0; duration: 220; easing.type: Easing.OutBack }
         }
@@ -222,7 +215,7 @@ Item {
                     opacity: hover.hovered || root.popup ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 120 } }
 
-                    Glyph { anchors.centerIn: parent; text: "%%F0156%%"; font.pixelSize: 12; color: closeMouse.containsMouse ? Theme.text : Theme.dim }
+                    Glyph { anchors.centerIn: parent; text: "󰅖"; font.pixelSize: 12; color: closeMouse.containsMouse ? Theme.text : Theme.dim }
                     MouseArea {
                         id: closeMouse
                         anchors.fill: parent
@@ -270,7 +263,7 @@ Item {
                         elide: Text.ElideRight
                     }
                     Text {
-                        id: text
+                        id: bodyText
                         width: parent.width
                         visible: text !== ""
                         text: (root.n?.body ?? "").replace(/\n/g, "<br>")
@@ -278,7 +271,7 @@ Item {
                         color: Theme.dim
                         linkColor: Theme.water
                         font.family: Theme.textFont
-                        font.pixelSize: 12.5
+                        font.pixelSize: 12
                         lineHeight: 1.1
                         wrapMode: Text.Wrap
                         maximumLineCount: root.expanded ? 40 : root.popup ? 3 : 4
@@ -336,12 +329,12 @@ Item {
 
         // There is more text than fits
         Glyph {
-            visible: !root.popup && !root.expanded && text.truncated
+            visible: !root.popup && !root.expanded && bodyText.truncated
             anchors.right: parent.right
             anchors.rightMargin: 12
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 6
-            text: "%%F0140%%"
+            text: "󰅀"
             font.pixelSize: 14
             color: Theme.faint
         }
@@ -352,29 +345,22 @@ Item {
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottomMargin: 1
-            width: (parent.width - 32) * countdown.left
+            width: (parent.width - 32) * root.remaining
             height: 2
             radius: 1
-            color: Theme.water
+            color: root.critical ? Theme.coral : Theme.water
             opacity: 0.55
-
-            property real dummy: 0
-            QtObject {
-                id: countdown
-                property real left: 1
-            }
-            NumberAnimation on width { id: unused; running: false }
         }
     }
 
-    // Drains the line at the bottom of a toast; holds while the pointer is on it
-    NumberAnimation {
-        target: countdown
-        property: "left"
+    // Toasts drain and then leave, but hold while the pointer rests on them
+    property real remaining: 1
+    NumberAnimation on remaining {
         from: 1
         to: 0
-        duration: Notifications.timeout(root.n)
-        running: root.popup && duration > 0
-        paused: running && (hover.hovered || dragArea.active)
+        duration: Math.max(1, Notifications.timeout(root.n))
+        running: root.popup && Notifications.timeout(root.n) > 0
+        paused: running && (hover.hovered || dragArea.active || root.exit > 0)
+        onFinished: root.dismiss()
     }
 }
