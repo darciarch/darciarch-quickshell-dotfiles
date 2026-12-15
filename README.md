@@ -1,17 +1,31 @@
+<div align="center">
+
 # Quickshell dotfiles
 
-A desktop shell for [Hyprland](https://hyprland.org), written in QML with
-[Quickshell](https://quickshell.org). One thin bar at the top; everything else drops down
-from it as a panel. The colours of the whole shell are taken from the wallpaper.
+<img src="assets/video/preview.webp" alt="A 30 second tour of the shell" width="100%">
 
-![Time and weather panel](assets/screenshots/hero.webp)
+A desktop shell for [Hyprland](https://hyprland.org), written in QML with
+[Quickshell](https://quickshell.org).<br>
+One thin bar at the top; everything else drops down from it as a panel.<br>
+The colours of the whole shell are taken from the wallpaper.
+
+[![Hyprland 0.55+](https://img.shields.io/badge/Hyprland-0.55%2B-4fd6ff?style=for-the-badge&logo=hyprland&logoColor=4fd6ff&labelColor=0b0629)](https://hyprland.org)
+[![Quickshell 0.3+](https://img.shields.io/badge/Quickshell-0.3%2B-b9a8ff?style=for-the-badge&logo=qt&logoColor=b9a8ff&labelColor=0b0629)](https://quickshell.org)
+[![License AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-ff5470?style=for-the-badge&labelColor=0b0629)](LICENSE)
+
+<a href="#supported-distributions"><img src="https://cdn.simpleicons.org/archlinux/1793D1" width="28" alt="Arch Linux" title="Arch Linux"></a>&nbsp;&nbsp;&nbsp;
+<a href="#supported-distributions"><img src="https://cdn.simpleicons.org/fedora/51A2DA" width="28" alt="Fedora" title="Fedora"></a>&nbsp;&nbsp;&nbsp;
+<a href="#supported-distributions"><img src="https://cdn.simpleicons.org/debian/A81D33" width="28" alt="Debian" title="Debian"></a>&nbsp;&nbsp;&nbsp;
+<a href="#supported-distributions"><img src="https://cdn.simpleicons.org/ubuntu/E95420" width="28" alt="Ubuntu" title="Ubuntu"></a>&nbsp;&nbsp;&nbsp;
+<a href="#supported-distributions"><img src="https://cdn.simpleicons.org/opensuse/73BA25" width="28" alt="openSUSE" title="openSUSE"></a>&nbsp;&nbsp;&nbsp;
+<a href="#supported-distributions"><img src="https://cdn.simpleicons.org/nixos/5277C3" width="28" alt="NixOS" title="NixOS"></a>
+
+</div>
 
 > Design inspired by [Serpantinum](https://serpantinum.dev) by Illia Miroshnichenko.
 > See [Credits](#credits).
 
 ## The bar
-
-<img src="assets/screenshots/bar.webp" alt="The bar: left, middle and right" width="552">
 
 - **Left**: clock and date, then the app in front (opens the screen time). On an empty
   workspace it says so.
@@ -30,6 +44,8 @@ from it as a panel. The colours of the whole shell are taken from the wallpaper.
 
 Click an item in the bar and its panel drops down, joined to the bar with concave
 corners. Escape or a click elsewhere closes it. Only one panel is open at a time.
+
+![Time and weather panel](assets/screenshots/hero.webp)
 
 **Time** (at the top): calendar with ISO week numbers, and the weather as a tilted 24 hour
 dial: midday at the front, night at the back, a forecast every three hours and the sun
@@ -75,6 +91,31 @@ installation/    install.sh for Arch, Fedora, Debian, Ubuntu, openSUSE and NixOS
   place is the city of the system time zone until another one is chosen in the panel.
 - **State** that survives restarts (screen time, equalizer, chosen city, stopwatch, do not
   disturb) is kept in `~/.local/state/quickshell`, outside this repository.
+
+## Supported distributions
+
+The install script finds out which distribution it runs on and installs everything with
+that distribution's own package manager.
+
+| | Distribution | Versions | Setup |
+|:-:|---|---|---|
+| <img src="https://cdn.simpleicons.org/archlinux/1793D1" width="22" alt=""> | **Arch Linux**<br><sub>Manjaro, EndeavourOS, CachyOS, Garuda, Artix, Arch Linux ARM</sub> | rolling | ✅ automatic |
+| <img src="https://cdn.simpleicons.org/fedora/51A2DA" width="22" alt=""> | **Fedora**<br><sub>Nobara, Ultramarine</sub> | current releases | ✅ automatic |
+| <img src="https://cdn.simpleicons.org/debian/A81D33" width="22" alt=""> | **Debian** | 13 trixie (from backports), testing, unstable | ✅ automatic |
+| <img src="https://cdn.simpleicons.org/ubuntu/E95420" width="22" alt=""> | **Ubuntu**<br><sub>and distributions built on it</sub> | 26.10 and newer | ✅ automatic |
+| <img src="https://cdn.simpleicons.org/opensuse/73BA25" width="22" alt=""> | **openSUSE**<br><sub>Tumbleweed, Slowroll</sub> | rolling | ✅ automatic |
+| <img src="https://cdn.simpleicons.org/nixos/5277C3" width="22" alt=""> | **NixOS** | | ❄️ [NixOS module](installation/nix/module.nix) |
+
+On every distribution the shell needs Hyprland 0.55 or newer with a Lua config, and
+Quickshell 0.3.0 or newer. Where each package comes from is listed under
+[What it installs where](#what-it-installs-where).
+
+> [!NOTE]
+> **Not covered**: Ubuntu 26.04 LTS and older (no Quickshell, and Hyprland is older than
+> 0.55), Debian 12, openSUSE Leap, and image based Fedora (Silverblue, Kinoite, Bazzite).
+> There, install the [requirements](#requirements) by hand or
+> [build Quickshell](https://quickshell.org/docs/v0.3.2/guide/install-setup/), then run
+> `./installation/install.sh --no-packages` for the fonts and the config.
 
 ## Installation
 
@@ -125,12 +166,6 @@ whatever manages your network now, so the script only says so when it is not run
 
 The script ends with a check of everything the shell needs, and lists what is still
 missing.
-
-**Not covered**: Ubuntu 26.04 LTS and older (no Quickshell, and Hyprland is older than
-0.55), Debian 12, openSUSE Leap, and image based Fedora (Silverblue, Kinoite, Bazzite).
-There, install the [requirements](#requirements) by hand or
-[build Quickshell](https://quickshell.org/docs/v0.3.2/guide/install-setup/), then run
-`./installation/install.sh --no-packages` for the fonts and the config.
 
 ### NixOS
 
