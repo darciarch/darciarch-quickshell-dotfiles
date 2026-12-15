@@ -22,9 +22,6 @@ The colours of the whole shell are taken from the wallpaper.
 
 </div>
 
-> Design inspired by [Serpantinum](https://serpantinum.dev) by Illia Miroshnichenko.
-> See [Credits](#credits).
-
 ## The bar
 
 - **Left**: clock and date, then the app in front (opens the screen time). On an empty
