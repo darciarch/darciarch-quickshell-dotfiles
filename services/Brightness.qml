@@ -11,9 +11,9 @@ Singleton {
     readonly property int max: parseInt(maxFile.text()) || 0
     readonly property int percent: max > 0 ? Math.round(100 * (parseInt(current.text()) || 0) / max) : 0
 
-    // logind-based script, shared with the brightness keys in hyprland.lua
+    // Goes through logind; the brightness keys in hyprland.lua can run the same script
     function step(direction: int): void {
-        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/brightness.sh", direction > 0 ? "up" : "down"]);
+        Quickshell.execDetached([Quickshell.shellPath("scripts/brightness.sh"), direction > 0 ? "up" : "down"]);
     }
 
     // Raw value for a slider position (0..1); logind lets the active session do this without root

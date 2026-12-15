@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # custom/sysinfo on-click handler — SESSION RESET button.
 # Closes every Hyprland window, then opens a fixed app set onto workspaces 1/2/3/4/5/6.
 #

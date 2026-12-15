@@ -59,6 +59,8 @@ panels/          everything that drops down from the bar
 common/          building blocks: Theme, Drop (a panel let down from the bar), sliders, ...
 services/        singletons that read the system: audio, network, battery, weather, ...
 scripts/         helpers: wallpaper colours, audio spectrum, equalizer, focus mode
+installation/    install.sh for Arch, Fedora, Debian, Ubuntu, openSUSE and NixOS, and
+                 nix/module.nix, the NixOS module with the packages, services and fonts
 ```
 
 - **Services** talk to the system through Quickshell: PipeWire for audio, NetworkManager
@@ -74,26 +76,140 @@ scripts/         helpers: wallpaper colours, audio spectrum, equalizer, focus mo
 - **State** that survives restarts (screen time, equalizer, chosen city, stopwatch, do not
   disturb) is kept in `~/.local/state/quickshell`, outside this repository.
 
-## Requirements
+## Installation
 
-- [Quickshell](https://quickshell.org), a recent build (uses the Networking and Bluetooth modules)
-- Hyprland with a **Lua config**: the dispatchers are written as `hl.dsp.*(...)`
-- hyprpaper for the wallpaper (hyprlock is updated too, if present)
-- PipeWire and WirePlumber (`pw-cli`, `pw-record`)
+The install script finds out which distribution it runs on, installs Quickshell,
+Hyprland and everything else with that distribution's package manager, downloads the
+fonts it does not package, and puts the config in `~/.config/quickshell`.
+
+```sh
+git clone https://github.com/darciarch/darciarch-quickshell-dotfiles
+cd darciarch-quickshell-dotfiles
+./installation/install.sh
+```
+
+Or without cloning first (the script clones the repository itself):
+
+```sh
+bash <(curl -fsSL https://raw.githubusercontent.com/darciarch/darciarch-quickshell-dotfiles/master/installation/install.sh)
+```
+
+Run it as your own user, not as root; it asks for `sudo` when it installs packages.
+Before it changes anything, it shows what it will do and asks. An existing
+`~/.config/quickshell` is moved to `~/.config/quickshell.bak-<date>`, never deleted.
+Run the script again to update: it pulls the latest version with `git pull`.
+
+| Option | What it does |
+|---|---|
+| `-n`, `--dry-run` | Show the commands, change nothing |
+| `-y`, `--yes` | Do not ask |
+| `--link` | Link `~/.config/quickshell` to the clone instead of copying it |
+| `--no-packages`, `--no-fonts`, `--no-config` | Skip that part |
+
+### What it installs where
+
+| Distribution | Quickshell | Hyprland, hyprpaper, hyprlock | Everything else |
+|---|---|---|---|
+| Arch, Manjaro, EndeavourOS, CachyOS, ... | `[extra]` (the AUR where a distribution does not have it yet) | `[extra]` | pacman, and `yaru-icon-theme` from the AUR (with paru or yay, or makepkg) |
+| Fedora | COPR [errornointernet/quickshell](https://copr.fedorainfracloud.org/coprs/errornointernet/quickshell/) | COPR [sdegler/hyprland](https://copr.fedorainfracloud.org/coprs/sdegler/hyprland/) | dnf |
+| Debian 13 | `trixie-backports` (the script asks before it adds it) | `trixie-backports` | apt |
+| Debian testing and unstable, Ubuntu 26.10 and newer, and distributions on them | apt | apt | apt |
+| openSUSE Tumbleweed | the openSUSE Build Service with `opi`: pick a build with version 0.3.0 or newer | zypper | zypper |
+| NixOS | [`installation/nix/module.nix`](installation/nix/module.nix), see below | | |
+
+Fonts that the distribution has no package for (Ubuntu Sans, JetBrainsMono Nerd Font)
+are downloaded to `~/.local/share/fonts`. Arch is upgraded with `pacman -Syu` along the
+way, because Arch only supports new packages on an up to date system. The Bluetooth
+service is turned on if it is off. NetworkManager is not: it would take over from
+whatever manages your network now, so the script only says so when it is not running.
+
+The script ends with a check of everything the shell needs, and lists what is still
+missing.
+
+**Not covered**: Ubuntu 26.04 LTS and older (no Quickshell, and Hyprland is older than
+0.55), Debian 12, openSUSE Leap, and image based Fedora (Silverblue, Kinoite, Bazzite).
+There, install the [requirements](#requirements) by hand or
+[build Quickshell](https://quickshell.org/docs/v0.3.2/guide/install-setup/), then run
+`./installation/install.sh --no-packages` for the fonts and the config.
+
+### NixOS
+
+On NixOS the script changes nothing in the system. It copies the config and tells you to
+import [`installation/nix/module.nix`](installation/nix/module.nix), which turns on Hyprland, PipeWire,
+NetworkManager, Bluetooth and UPower and installs the packages and fonts:
+
+```nix
+# /etc/nixos/configuration.nix
+imports = [ /home/<you>/.config/quickshell/installation/nix/module.nix ];
+```
+
+Then run `sudo nixos-rebuild switch`. With a flake, copy the file into your flake and
+import it from there. NetworkManager cannot run together with `networking.wireless`;
+turn that off if you use it.
+
+### Requirements
+
+What the script installs, for doing it by hand:
+
+- [Quickshell](https://quickshell.org) 0.3.0 or newer (it uses the Networking and
+  Bluetooth modules)
+- Hyprland 0.55 or newer with a **Lua config**: the dispatchers are written as
+  `hl.dsp.*(...)`
+- hyprpaper for the wallpaper; hyprlock is optional (the picker sets its wallpaper too)
+- PipeWire and WirePlumber, with `pw-cli` and `pw-record`
 - NetworkManager, BlueZ, UPower, systemd-logind
 - Python 3 with `numpy` and `pillow`
 - `curl`, `jq`, `iproute2`, `notify-send`
 - Fonts: URW Gothic, Ubuntu Sans, JetBrainsMono Nerd Font Propo
 - Icon theme: Yaru-dark
+- On Debian and Ubuntu also `qml6-module-qtquick-shapes` and `qt6-wayland`
 
-## Installation
+Then clone the repository to `~/.config/quickshell`:
 
 ```sh
 git clone https://github.com/darciarch/darciarch-quickshell-dotfiles ~/.config/quickshell
-qs
 ```
 
-Start `qs` from your compositor's autostart to have it on every login.
+### Hyprland setup
+
+The script does not change your Hyprland config. Add these to
+`~/.config/hypr/hyprland.lua`:
+
+```lua
+-- Start the shell with Hyprland
+hl.on("hyprland.start", function ()
+    hl.exec_cmd("hyprpaper")
+    hl.exec_cmd("qs")
+end)
+
+-- Blur behind the bar and the notifications
+for _, ns in ipairs({ "quickshell-bar", "quickshell-notifications" }) do
+    hl.layer_rule({ name = "glass-" .. ns, match = { namespace = "^" .. ns .. "$" }, blur = true, ignore_alpha = 0.1 })
+end
+
+-- Brightness keys, with the same steps as scrolling on the bar
+local qs_scripts = os.getenv("HOME") .. "/.config/quickshell/scripts/"
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(qs_scripts .. "brightness.sh up"),   { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(qs_scripts .. "brightness.sh down"), { locked = true, repeating = true })
+```
+
+`scripts/brightness.sh` changes the brightness through logind, so it needs neither root
+nor the `video` group.
+
+Put your wallpapers in `~/Pictures/Wallpapers`. The wallpaper picker keeps its choice in
+`~/.config/hypr/hyprpaper.conf`, so that file needs a `path` line. If it is missing and
+there is a picture in the folder, the script writes one; otherwise start from this:
+
+```ini
+splash = false
+wallpaper {
+    monitor =
+    path = /home/<you>/Pictures/Wallpapers/<picture>.png
+    fit_mode = cover
+}
+```
+
+To start the shell by hand: `qs -d`. To restart it: `qs kill && qs -d`.
 
 ### Keybindings
 
@@ -114,7 +230,7 @@ qs ipc call panel close
 | Wallpaper folder (`~/Pictures/Wallpapers`) | `services/Wallpapers.qml` |
 | Fonts and fallback colours | `common/Theme.qml` |
 | Workspace grid width (10 per row) | `services/Workspaces.qml` |
-| Brightness key script (`~/.config/hypr/scripts/brightness.sh`) | `services/Brightness.qml` |
+| Brightness steps (5 % on a perceptual curve) | `scripts/brightness.sh` |
 
 ## Credits
 

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # wallpaper.sh <image>: shows it on every monitor and keeps it for the next login
 # and for the lock screen.
 

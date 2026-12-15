@@ -62,7 +62,7 @@ Singleton {
 
     Process {
         running: true
-        command: ["sh", "-c", "awk -F'\\t' -v tz=\"$(timedatectl show -P Timezone)\" '$3 == tz { print $2, $3 }' /usr/share/zoneinfo/zone.tab"]
+        command: ["sh", "-c", "awk -F'\\t' -v tz=\"$(timedatectl show -P Timezone)\" '$3 == tz { print $2, $3 }' \"${TZDIR:-/usr/share/zoneinfo}/zone.tab\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 // "+5230+01322 Europe/Berlin", degrees and minutes
